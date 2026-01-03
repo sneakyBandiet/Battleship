@@ -20,8 +20,9 @@ public class Field {
     public boolean hasShip(){
         return this.placedShip != null;
     }
+    // True if this cell has been targeted, regardless of ship presence
     public boolean wasShot(){
-        return (placedShip!= null) && this.isShot;    
+        return this.isShot;
     }
     public char getSymbol(boolean zeigeSchiffe) {
         if (wasShot()) return 'X'; // Treffer

@@ -9,6 +9,10 @@ public class Ship {
         this.name = name;
         this.hits = 0;        
     }
+
+    public Ship(int length) {
+        this(length, "Unnamed Ship");
+    }
     public void hit() {
         if(hits < length) {
             hits++;
