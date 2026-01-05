@@ -1,6 +1,10 @@
 package Backend;
+import java.util.ArrayList;
+import java.util.List;
+
 public class Board {
     private Field[][] fields = new Field[10][10];
+    private List<Ship> ships = new ArrayList<>();
 
     public Board() {
         for (int y = 0; y < 10; y++) {
@@ -37,6 +41,7 @@ public class Board {
             int py = horicontal ? y : y + i;
             fields[py][px].setShip(ship);
         }
+        ships.add(ship);  // Track the ship
         return true;
     }
     public Field getField(int x, int y) {
@@ -76,5 +81,18 @@ public class Board {
             }
             System.out.println();
         }
+    }
+    
+    public List<Ship> getShips() {
+        return ships;
+    }
+    
+    public boolean allShipsSunk() {
+        for (Ship ship : ships) {
+            if (!ship.isSunk()) {
+                return false;
+            }
+        }
+        return true;
     }
 }

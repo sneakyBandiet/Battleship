@@ -23,17 +23,19 @@ public class ShipPlacementPanel extends JPanel {
     private int hoveredX = -1, hoveredY = -1;
     
     private Runnable onPlacementComplete;
+    private Runnable onCancel;
 
-    public ShipPlacementPanel(Board board, int playerNum, Runnable onComplete) {
+    public ShipPlacementPanel(Board board, int playerNum, Runnable onComplete, Runnable onCancelCallback) {
         this.board = board;
         this.playerNum = playerNum;
         this.onPlacementComplete = onComplete;
+        this.onCancel = onCancelCallback;
         
         // Clear visual ships (they're already in the backend board, we just don't show them)
         placedShips.clear();
         
         setBackground(new Color(10, 25, 60));
-        setPreferredSize(new Dimension(450, 500));
+        setPreferredSize(new Dimension(450, 520));
         setFocusable(true);  // Must be able to receive focus for key events
         
         addMouseListener(new MouseAdapter() {
@@ -229,6 +231,28 @@ public class ShipPlacementPanel extends JPanel {
         }
         g2.setColor(Color.WHITE);
         g2.drawString("Progress: " + currentShipIndex + "/" + shipsToPlace.length, 10, 480);
+        
+        // Draw leave button hint
+        g2.setFont(new Font("Arial", Font.PLAIN, 12));
+        g2.drawString("[ESC] - Leave Game", 10, 505);
+    }
+    
+    @Override
+    protected void processKeyEvent(java.awt.event.KeyEvent e) {
+        super.processKeyEvent(e);
+        if (e.getID() == java.awt.event.KeyEvent.KEY_PRESSED) {
+            if (e.getKeyCode() == java.awt.event.KeyEvent.VK_ESCAPE) {
+                int choice = JOptionPane.showConfirmDialog(
+                    this,
+                    "Are you sure you want to leave?",
+                    "Leave Game",
+                    JOptionPane.YES_NO_OPTION
+                );
+                if (choice == JOptionPane.YES_OPTION && onCancel != null) {
+                    onCancel.run();
+                }
+            }
+        }
     }
 
     static class PlacedShip {

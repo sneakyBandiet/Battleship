@@ -10,6 +10,7 @@ import java.awt.event.ActionEvent;
 import java.awt.event.ActionListener;
 import java.awt.image.BufferedImage;
 import java.io.File;
+import java.util.List;
 
 public class UI extends JFrame {
     private Board playerOneBoard;
@@ -26,6 +27,7 @@ public class UI extends JFrame {
     private JPanel gameBoardsContainer;  // Store game boards to avoid recreating
     private JPanel ownCardPanel;   // CardLayout for own boards
     private JPanel attackCardPanel; // CardLayout for attack boards
+    private JLabel shipStatusLabel;  // Display ship status
     private int currentPlayer = 1;
 
     public UI () {        
@@ -50,7 +52,7 @@ public class UI extends JFrame {
         mainMenu.setBackground(new Color(50, 50, 50, 200));  // Semi-transparent dark background
 
         // Start game button
-        JButton startButton = new JButton("Start Game");
+        JButton startButton = new JButton("Battleship");
         startButton.addActionListener(new ActionListener() {
             @Override
             public void actionPerformed(ActionEvent e) {
@@ -58,6 +60,17 @@ public class UI extends JFrame {
                 startGame();               
             }
         });
+        
+        // Connect Four button
+        JButton connectFourButton = new JButton("Connect Four");
+        connectFourButton.addActionListener(new ActionListener() {
+            @Override
+            public void actionPerformed(ActionEvent e) {
+                mainMenu.setVisible(false);
+                startConnectFour();
+            }
+        });
+        
         // Use a transparent button panel so the main menu border/background shows
         JPanel buttonPanel = new JPanel();
         buttonPanel.setOpaque(false);
@@ -69,7 +82,7 @@ public class UI extends JFrame {
         aboutButton.addActionListener(new ActionListener() {
             @Override
             public void actionPerformed(ActionEvent e) {
-                JOptionPane.showMessageDialog(UI.this, "Battleship Game\nCreated by Pascal and Mike.");
+                JOptionPane.showMessageDialog(UI.this, "Battleship & Connect Four\nCreated by Pascal and Mike.");
             }
         });
 
@@ -78,12 +91,14 @@ public class UI extends JFrame {
         helpButton.addActionListener(new ActionListener() {
             @Override
             public void actionPerformed(ActionEvent e) {
-                JOptionPane.showMessageDialog(UI.this, "We need help too :/ <3");
+                JOptionPane.showMessageDialog(UI.this, "Choose a game to play!\nBattleship: Classic naval combat\nConnect Four: Drop and connect 4 in a row");
             }
         });
 
         // Arrange buttons vertically
         buttonPanel.add(startButton);
+        buttonPanel.add(Box.createVerticalStrut(8));
+        buttonPanel.add(connectFourButton);
         buttonPanel.add(Box.createVerticalStrut(8));
         buttonPanel.add(aboutButton);
         buttonPanel.add(Box.createVerticalStrut(8));
@@ -106,6 +121,9 @@ public class UI extends JFrame {
     private void showMainMenu(){
         bgPanel.removeAll();
         
+        // Recreate main menu to ensure it's properly displayed
+        mainMenu.setVisible(true);
+        
         // Wrap mainMenu in a centering container so it stays smaller than the frame
         JPanel centerWrapper = new JPanel(new GridBagLayout());
         centerWrapper.setOpaque(false);
@@ -123,6 +141,25 @@ public class UI extends JFrame {
         currentPlayer = 1;
         showShipPlacement(1);
     }
+    
+    private void startConnectFour() {
+        bgPanel.removeAll();
+        
+        ConnectFourPanel gamePanel = new ConnectFourPanel(() -> {
+            bgPanel.removeAll();
+            showMainMenu();
+        });
+        
+        JPanel wrapper = new JPanel(new GridBagLayout());
+        wrapper.setOpaque(false);
+        GridBagConstraints gbc = new GridBagConstraints();
+        gbc.gridx = 0; gbc.gridy = 0; gbc.anchor = GridBagConstraints.CENTER;
+        wrapper.add(gamePanel, gbc);
+        
+        bgPanel.add(wrapper, BorderLayout.CENTER);
+        bgPanel.revalidate();
+        bgPanel.repaint();
+    }
 
     private void showShipPlacement(int playerNum) {
         // Completely clear the background panel
@@ -139,6 +176,10 @@ public class UI extends JFrame {
                 // After Player 2, start the game
                 startActualGame();
             }
+        }, () -> {
+            // Cancel callback - return to main menu
+            bgPanel.removeAll();
+            showMainMenu();
         });
         
         currentPanel = shipPanel;
@@ -159,6 +200,12 @@ public class UI extends JFrame {
         // Completely clear everything
         bgPanel.removeAll();
         currentPlayer = 1;
+
+        // Reset button arrays to ensure clean state
+        attackButtonsP1 = new JButton[10][10];
+        attackButtonsP2 = new JButton[10][10];
+        ownButtonsP1 = new JButton[10][10];
+        ownButtonsP2 = new JButton[10][10];
 
         // Create container for both boards
         JPanel boardsContainer = new JPanel(new GridLayout(1, 2, 20, 0));
@@ -182,16 +229,38 @@ public class UI extends JFrame {
         // Store the game boards container
         gameBoardsContainer = boardsContainer;
 
+        // Create top panel with leave button and ship status
+        JPanel topPanel = new JPanel(new BorderLayout());
+        topPanel.setOpaque(false);
+        
         JButton leaveButton = new JButton("Leave Game");
+        leaveButton.setFont(new Font("Arial", Font.BOLD, 14));
         leaveButton.addActionListener(new ActionListener() {
             @Override
             public void actionPerformed(ActionEvent e) {
-                bgPanel.removeAll();
-                showMainMenu();
+                int choice = JOptionPane.showConfirmDialog(
+                    UI.this, 
+                    "Are you sure you want to leave the game?", 
+                    "Leave Game", 
+                    JOptionPane.YES_NO_OPTION
+                );
+                if (choice == JOptionPane.YES_OPTION) {
+                    bgPanel.removeAll();
+                    showMainMenu();
+                }
             }
         });
+        topPanel.add(leaveButton, BorderLayout.WEST);
         
-        bgPanel.add(leaveButton, BorderLayout.NORTH);
+        shipStatusLabel = new JLabel("", SwingConstants.CENTER);
+        shipStatusLabel.setForeground(Color.WHITE);
+        shipStatusLabel.setFont(new Font("Arial", Font.BOLD, 16));
+        shipStatusLabel.setOpaque(true);
+        shipStatusLabel.setBackground(new Color(0, 0, 0, 150));
+        shipStatusLabel.setBorder(BorderFactory.createEmptyBorder(10, 10, 10, 10));
+        topPanel.add(shipStatusLabel, BorderLayout.CENTER);
+        
+        bgPanel.add(topPanel, BorderLayout.NORTH);
         bgPanel.add(boardsContainer, BorderLayout.CENTER);
         
         updateBoardDisplay();
@@ -274,6 +343,12 @@ public class UI extends JFrame {
                             return;
                         }
 
+                        // Check for victory
+                        if (opponentBoard.allShipsSunk()) {
+                            showVictoryScreen(currentPlayer);
+                            return;
+                        }
+
                         currentPlayer = (currentPlayer == 1) ? 2 : 1;
                         showPassScreen();
                     }
@@ -297,6 +372,72 @@ public class UI extends JFrame {
         //gameboard.makeMove(field); // Assuming you have a makeMove method in Board
     }
 
+    private void showVictoryScreen(int winner) {
+        JDialog dialog = new JDialog(this, "Victory!", true);
+        dialog.setUndecorated(true);
+        
+        JPanel victoryPanel = new JPanel(new GridBagLayout());
+        victoryPanel.setBackground(new Color(0, 100, 0));
+        victoryPanel.setOpaque(true);
+        victoryPanel.setBorder(BorderFactory.createLineBorder(Color.YELLOW, 5));
+        
+        JPanel content = new JPanel();
+        content.setLayout(new BoxLayout(content, BoxLayout.Y_AXIS));
+        content.setOpaque(false);
+        
+        JLabel trophy = new JLabel("*** VICTORY ***", SwingConstants.CENTER);
+        trophy.setFont(new Font("Arial", Font.BOLD, 60));
+        trophy.setForeground(Color.YELLOW);
+        trophy.setAlignmentX(Component.CENTER_ALIGNMENT);
+        
+        JLabel message = new JLabel("PLAYER " + winner + " WINS!");
+        message.setFont(new Font("Arial", Font.BOLD, 48));
+        message.setForeground(Color.YELLOW);
+        message.setAlignmentX(Component.CENTER_ALIGNMENT);
+        
+        JLabel subMessage = new JLabel("All enemy ships destroyed!");
+        subMessage.setFont(new Font("Arial", Font.PLAIN, 24));
+        subMessage.setForeground(Color.WHITE);
+        subMessage.setAlignmentX(Component.CENTER_ALIGNMENT);
+        
+        JButton mainMenuBtn = new JButton("Return to Main Menu");
+        mainMenuBtn.setFont(new Font("Arial", Font.BOLD, 20));
+        mainMenuBtn.setAlignmentX(Component.CENTER_ALIGNMENT);
+        mainMenuBtn.setPreferredSize(new Dimension(280, 50));
+        mainMenuBtn.setBackground(new Color(255, 215, 0));
+        mainMenuBtn.addActionListener(e -> {
+            dialog.dispose();
+            bgPanel.removeAll();
+            showMainMenu();
+        });
+        
+        JButton newGameBtn = new JButton("New Game");
+        newGameBtn.setFont(new Font("Arial", Font.BOLD, 20));
+        newGameBtn.setAlignmentX(Component.CENTER_ALIGNMENT);
+        newGameBtn.setPreferredSize(new Dimension(280, 50));
+        newGameBtn.setBackground(new Color(100, 200, 100));
+        newGameBtn.addActionListener(e -> {
+            dialog.dispose();
+            startGame();
+        });
+        
+        content.add(trophy);
+        content.add(Box.createVerticalStrut(20));
+        content.add(message);
+        content.add(Box.createVerticalStrut(10));
+        content.add(subMessage);
+        content.add(Box.createVerticalStrut(40));
+        content.add(newGameBtn);
+        content.add(Box.createVerticalStrut(15));
+        content.add(mainMenuBtn);
+        
+        victoryPanel.add(content);
+        dialog.setContentPane(victoryPanel);
+        dialog.setSize(500, 450);
+        dialog.setLocationRelativeTo(this);
+        dialog.setVisible(true);
+    }
+    
     private void showPassScreen() {
         // Use a modal dialog so nothing under it can be clicked
         JDialog dialog = new JDialog(this, "Pass", true);
@@ -314,13 +455,28 @@ public class UI extends JFrame {
         message.setForeground(Color.WHITE);
         message.setAlignmentX(Component.CENTER_ALIGNMENT);
 
-        JButton continueBtn = new JButton("Start My Turn");
+        JButton continueBtn = new JButton("Start My Turn (or press ENTER)");
         continueBtn.setFont(new Font("Arial", Font.BOLD, 20));
         continueBtn.setAlignmentX(Component.CENTER_ALIGNMENT);
-        continueBtn.setPreferredSize(new Dimension(200, 50));
-        continueBtn.addActionListener(e -> {
+        continueBtn.setPreferredSize(new Dimension(280, 50));
+        
+        ActionListener dismissDialog = e -> {
             dialog.dispose();
             updateBoardDisplay();
+        };
+        
+        continueBtn.addActionListener(dismissDialog);
+        
+        // Allow Enter key to dismiss dialog
+        dialog.getRootPane().setDefaultButton(continueBtn);
+        KeyStroke enterKey = KeyStroke.getKeyStroke("ENTER");
+        dialog.getRootPane().getInputMap().put(enterKey, "dismissDialog");
+        dialog.getRootPane().getActionMap().put("dismissDialog", new javax.swing.AbstractAction() {
+            @Override
+            public void actionPerformed(ActionEvent e) {
+                dialog.dispose();
+                updateBoardDisplay();
+            }
         });
 
         content.add(message);
@@ -329,8 +485,9 @@ public class UI extends JFrame {
 
         passPanel.add(content);
         dialog.setContentPane(passPanel);
-        dialog.pack();
-        dialog.setSize(400, 200);
+        
+        // Make dialog cover the entire frame
+        dialog.setSize(this.getWidth(), this.getHeight());
         dialog.setLocationRelativeTo(this);
         dialog.setVisible(true);
     }
@@ -396,6 +553,41 @@ public class UI extends JFrame {
             }
         }
         System.out.println("Attack board for Player " + currentPlayer + ": " + hitCount + " hits, " + missCount + " misses");
+        
+        // Update ship status display
+        updateShipStatus();
+    }
+    
+    private void updateShipStatus() {
+        Board ownBoard = (currentPlayer == 1) ? playerOneBoard : playerTwoBoard;
+        Board opponentBoard = (currentPlayer == 1) ? playerTwoBoard : playerOneBoard;
+        
+        List<Backend.Ship> ownShips = ownBoard.getShips();
+        List<Backend.Ship> enemyShips = opponentBoard.getShips();
+        
+        int ownAlive = 0, ownSunk = 0;
+        int enemyAlive = 0, enemySunk = 0;
+        
+        for (Backend.Ship ship : ownShips) {
+            if (ship.isSunk()) ownSunk++;
+            else ownAlive++;
+        }
+        
+        for (Backend.Ship ship : enemyShips) {
+            if (ship.isSunk()) enemySunk++;
+            else enemyAlive++;
+        }
+        
+        String status = String.format(
+            "<html><div style='text-align: center;'>" +
+            "<b>Player %d</b> | " +
+            "Your Ships: <span style='color: #00FF00;'>%d Alive</span> <span style='color: #FF0000;'>%d Sunk</span> | " +
+            "Enemy Ships: <span style='color: #00FF00;'>%d Alive</span> <span style='color: #FF0000;'>%d Sunk</span>" +
+            "</div></html>",
+            currentPlayer, ownAlive, ownSunk, enemyAlive, enemySunk
+        );
+        
+        shipStatusLabel.setText(status);
     } 
     public static void main(String[] args) {
         SwingUtilities.invokeLater(() -> new UI());  // Safe way to start GUI
