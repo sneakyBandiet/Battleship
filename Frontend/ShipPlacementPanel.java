@@ -34,14 +34,54 @@ public class ShipPlacementPanel extends JPanel {
         // Clear visual ships (they're already in the backend board, we just don't show them)
         placedShips.clear();
         
+        setLayout(new BorderLayout());
         setBackground(new Color(10, 25, 60));
-        setPreferredSize(new Dimension(450, 520));
-        setFocusable(true);  // Must be able to receive focus for key events
+        setPreferredSize(new Dimension(450, 550));
         
-        addMouseListener(new MouseAdapter() {
+        // Top panel with leave button
+        JPanel topPanel = new JPanel(new BorderLayout());
+        topPanel.setOpaque(false);
+        topPanel.setBorder(BorderFactory.createEmptyBorder(5, 5, 5, 5));
+        
+        JButton leaveButton = new JButton("Leave Game");
+        leaveButton.setFont(new Font("Arial", Font.BOLD, 14));
+        leaveButton.addActionListener(e -> {
+            int choice = JOptionPane.showConfirmDialog(
+                this,
+                "Are you sure you want to leave?",
+                "Leave Game",
+                JOptionPane.YES_NO_OPTION
+            );
+            if (choice == JOptionPane.YES_OPTION && onCancel != null) {
+                onCancel.run();
+            }
+        });
+        topPanel.add(leaveButton, BorderLayout.WEST);
+        
+        JLabel titleLabel = new JLabel("Player " + playerNum + " - Ship Placement", SwingConstants.CENTER);
+        titleLabel.setForeground(Color.WHITE);
+        titleLabel.setFont(new Font("Arial", Font.BOLD, 18));
+        topPanel.add(titleLabel, BorderLayout.CENTER);
+        
+        add(topPanel, BorderLayout.NORTH);
+        
+        // Game panel with grid
+        JPanel gamePanel = new JPanel() {
+            @Override
+            protected void paintComponent(Graphics g) {
+                super.paintComponent(g);
+                paintGameBoard(g);
+            }
+        };
+        gamePanel.setBackground(new Color(10, 25, 60));
+        gamePanel.setPreferredSize(new Dimension(450, 520));
+        gamePanel.setFocusable(true);
+        add(gamePanel, BorderLayout.CENTER);
+        
+        gamePanel.addMouseListener(new MouseAdapter() {
             @Override
             public void mouseEntered(MouseEvent e) {
-                requestFocus();  // Grab focus when mouse enters
+                gamePanel.requestFocus();  // Grab focus when mouse enters
             }
             
             @Override
@@ -53,32 +93,111 @@ public class ShipPlacementPanel extends JPanel {
             public void mouseReleased(MouseEvent e) {
                 hoveredX = -1;
                 hoveredY = -1;
-                repaint();
+                gamePanel.repaint();
             }
         });
         
-        addMouseMotionListener(new MouseAdapter() {
+        gamePanel.addMouseMotionListener(new MouseAdapter() {
             @Override
             public void mouseMoved(MouseEvent e) {
                 hoveredX = e.getX() / cellSize;
                 hoveredY = e.getY() / cellSize;
                 if (hoveredX >= 10) hoveredX = -1;
                 if (hoveredY >= 10) hoveredY = -1;
-                repaint();
+                gamePanel.repaint();
             }
         });
         
-        addKeyListener(new java.awt.event.KeyAdapter() {
+        gamePanel.addKeyListener(new java.awt.event.KeyAdapter() {
             @Override
             public void keyPressed(java.awt.event.KeyEvent e) {
                 if (e.getKeyCode() == java.awt.event.KeyEvent.VK_R) {
                     horizontal = !horizontal;
                     System.out.println("Ship rotation: " + (horizontal ? "HORIZONTAL" : "VERTICAL"));
-                    repaint();
+                    gamePanel.repaint();
+                } else if (e.getKeyCode() == java.awt.event.KeyEvent.VK_ESCAPE) {
+                    int choice = JOptionPane.showConfirmDialog(
+                        ShipPlacementPanel.this,
+                        "Are you sure you want to leave?",
+                        "Leave Game",
+                        JOptionPane.YES_NO_OPTION
+                    );
+                    if (choice == JOptionPane.YES_OPTION && onCancel != null) {
+                        onCancel.run();
+                    }
                 }
             }
         });
-        setFocusable(true);
+        gamePanel.setFocusable(true);
+    }
+    
+    private void paintGameBoard(Graphics g) {
+        Graphics2D g2 = (Graphics2D) g;
+        g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+        
+        // Draw grid
+        g2.setColor(new Color(50, 100, 150));
+        g2.setStroke(new BasicStroke(1));
+        for (int i = 0; i <= 10; i++) {
+            g2.drawLine(i * cellSize, 0, i * cellSize, 10 * cellSize);
+            g2.drawLine(0, i * cellSize, 10 * cellSize, i * cellSize);
+        }
+        
+        // Draw placed ships (only for current player's feedback during placement)
+        g2.setColor(new Color(100, 150, 200));
+        for (PlacedShip ship : placedShips) {
+            if (ship.isHorizontal) {
+                g2.fillRect(ship.col * cellSize + 2, ship.row * cellSize + 2,
+                           ship.size * cellSize - 4, cellSize - 4);
+            } else {
+                g2.fillRect(ship.col * cellSize + 2, ship.row * cellSize + 2,
+                           cellSize - 4, ship.size * cellSize - 4);
+            }
+        }
+        
+        // After all ships placed, show a "Ready" message
+        if (currentShipIndex >= shipsToPlace.length) {
+            g2.setColor(new Color(0, 0, 0, 150));
+            g2.fillRect(0, 0, 450, 520);
+            g2.setColor(new Color(100, 255, 100));
+            g2.setFont(new Font("Arial", Font.BOLD, 24));
+            FontMetrics fm = g2.getFontMetrics();
+            String msg = "Ready! Click to continue...";
+            int x = (450 - fm.stringWidth(msg)) / 2;
+            int y = (520 + fm.getAscent()) / 2;
+            g2.drawString(msg, x, y);
+        }
+        
+        // Draw preview of next ship
+        if (currentShipIndex < shipsToPlace.length && hoveredX >= 0 && hoveredY >= 0) {
+            int shipSize = shipsToPlace[currentShipIndex];
+            if (canPlaceShip(hoveredY, hoveredX, shipSize, horizontal)) {
+                g2.setColor(new Color(100, 255, 100, 100));
+            } else {
+                g2.setColor(new Color(255, 100, 100, 100));
+            }
+            
+            if (horizontal) {
+                g2.fillRect(hoveredX * cellSize + 2, hoveredY * cellSize + 2,
+                           shipSize * cellSize - 4, cellSize - 4);
+            } else {
+                g2.fillRect(hoveredX * cellSize + 2, hoveredY * cellSize + 2,
+                           cellSize - 4, shipSize * cellSize - 4);
+            }
+        }
+        
+        // Draw labels
+        g2.setColor(Color.WHITE);
+        g2.setFont(new Font("Arial", Font.BOLD, 16));
+        g2.drawString("Place your ships", 10, 430);
+        if (currentShipIndex < shipsToPlace.length) {
+            g2.drawString("Ship size: " + shipsToPlace[currentShipIndex] + " (Press R to rotate)", 10, 455);
+        } else {
+            g2.setColor(new Color(100, 255, 100));
+            g2.drawString("All ships placed! Click to continue.", 10, 455);
+        }
+        g2.setColor(Color.WHITE);
+        g2.drawString("Progress: " + currentShipIndex + "/" + shipsToPlace.length, 10, 480);
     }
 
     private void handleClick(int x, int y) {
@@ -160,99 +279,6 @@ public class ShipPlacementPanel extends JPanel {
         // Store the ship for rendering
         placedShips.add(new PlacedShip(row, col, size, isHorizontal));
         System.out.println("Player " + playerNum + " placed ship of size " + size + " at (" + col + "," + row + ") " + (isHorizontal ? "horizontal" : "vertical"));
-    }
-
-    @Override
-    protected void paintComponent(Graphics g) {
-        super.paintComponent(g);
-        Graphics2D g2 = (Graphics2D) g;
-        g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-        
-        // Draw grid
-        g2.setColor(new Color(50, 100, 150));
-        g2.setStroke(new BasicStroke(1));
-        for (int i = 0; i <= 10; i++) {
-            g2.drawLine(i * cellSize, 0, i * cellSize, 10 * cellSize);
-            g2.drawLine(0, i * cellSize, 10 * cellSize, i * cellSize);
-        }
-        
-        // Draw placed ships (only for current player's feedback during placement)
-        g2.setColor(new Color(100, 150, 200));
-        for (PlacedShip ship : placedShips) {
-            if (ship.isHorizontal) {
-                g2.fillRect(ship.col * cellSize + 2, ship.row * cellSize + 2,
-                           ship.size * cellSize - 4, cellSize - 4);
-            } else {
-                g2.fillRect(ship.col * cellSize + 2, ship.row * cellSize + 2,
-                           cellSize - 4, ship.size * cellSize - 4);
-            }
-        }
-        
-        // After all ships placed, show a "Ready" message
-        if (currentShipIndex >= shipsToPlace.length) {
-            g2.setColor(new Color(0, 0, 0, 150));
-            g2.fillRect(0, 0, getWidth(), getHeight());
-            g2.setColor(new Color(100, 255, 100));
-            g2.setFont(new Font("Arial", Font.BOLD, 24));
-            FontMetrics fm = g2.getFontMetrics();
-            String msg = "Ready! Click to continue...";
-            int x = (getWidth() - fm.stringWidth(msg)) / 2;
-            int y = (getHeight() + fm.getAscent()) / 2;
-            g2.drawString(msg, x, y);
-        }
-        
-        // Draw preview of next ship
-        if (currentShipIndex < shipsToPlace.length && hoveredX >= 0 && hoveredY >= 0) {
-            int shipSize = shipsToPlace[currentShipIndex];
-            if (canPlaceShip(hoveredY, hoveredX, shipSize, horizontal)) {
-                g2.setColor(new Color(100, 255, 100, 100));
-            } else {
-                g2.setColor(new Color(255, 100, 100, 100));
-            }
-            
-            if (horizontal) {
-                g2.fillRect(hoveredX * cellSize + 2, hoveredY * cellSize + 2,
-                           shipSize * cellSize - 4, cellSize - 4);
-            } else {
-                g2.fillRect(hoveredX * cellSize + 2, hoveredY * cellSize + 2,
-                           cellSize - 4, shipSize * cellSize - 4);
-            }
-        }
-        
-        // Draw labels
-        g2.setColor(Color.WHITE);
-        g2.setFont(new Font("Arial", Font.BOLD, 16));
-        g2.drawString("Player " + playerNum + " - Place Ships", 10, 430);
-        if (currentShipIndex < shipsToPlace.length) {
-            g2.drawString("Ship size: " + shipsToPlace[currentShipIndex] + " (Press R to rotate)", 10, 455);
-        } else {
-            g2.setColor(new Color(100, 255, 100));
-            g2.drawString("All ships placed! Click done.", 10, 455);
-        }
-        g2.setColor(Color.WHITE);
-        g2.drawString("Progress: " + currentShipIndex + "/" + shipsToPlace.length, 10, 480);
-        
-        // Draw leave button hint
-        g2.setFont(new Font("Arial", Font.PLAIN, 12));
-        g2.drawString("[ESC] - Leave Game", 10, 505);
-    }
-    
-    @Override
-    protected void processKeyEvent(java.awt.event.KeyEvent e) {
-        super.processKeyEvent(e);
-        if (e.getID() == java.awt.event.KeyEvent.KEY_PRESSED) {
-            if (e.getKeyCode() == java.awt.event.KeyEvent.VK_ESCAPE) {
-                int choice = JOptionPane.showConfirmDialog(
-                    this,
-                    "Are you sure you want to leave?",
-                    "Leave Game",
-                    JOptionPane.YES_NO_OPTION
-                );
-                if (choice == JOptionPane.YES_OPTION && onCancel != null) {
-                    onCancel.run();
-                }
-            }
-        }
     }
 
     static class PlacedShip {

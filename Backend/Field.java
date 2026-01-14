@@ -25,10 +25,10 @@ public class Field {
         return this.isShot;
     }
     public char getSymbol(boolean zeigeSchiffe) {
-        if (wasShot()) return 'X'; // Treffer
-        if (isShot && !hasShip()) return 'O'; // Daneben
-        if (hasShip() && zeigeSchiffe) return '#'; // Schiff sichtbar
-        return '~'; // Wasser / Versteckt
+        if (wasShot() && hasShip()) return 'X'; // Hit on ship
+        if (wasShot() && !hasShip()) return 'O'; // Miss
+        if (hasShip() && zeigeSchiffe) return '#'; // Ship visible
+        return '~'; // Water / Hidden
     }
 
 }

@@ -62,7 +62,7 @@ public class UI extends JFrame {
         });
         
         // Connect Four button
-        JButton connectFourButton = new JButton("Connect Four");
+        JButton connectFourButton = new JButton("Bonus Game: Connect Four");
         connectFourButton.addActionListener(new ActionListener() {
             @Override
             public void actionPerformed(ActionEvent e) {
@@ -82,7 +82,7 @@ public class UI extends JFrame {
         aboutButton.addActionListener(new ActionListener() {
             @Override
             public void actionPerformed(ActionEvent e) {
-                JOptionPane.showMessageDialog(UI.this, "Battleship & Connect Four\nCreated by Pascal and Mike.");
+                JOptionPane.showMessageDialog(UI.this, "Battleship & Connect Four\nCreated by Pascal Schieman and Mike Obrietan.");
             }
         });
 
@@ -91,14 +91,16 @@ public class UI extends JFrame {
         helpButton.addActionListener(new ActionListener() {
             @Override
             public void actionPerformed(ActionEvent e) {
-                JOptionPane.showMessageDialog(UI.this, "Choose a game to play!\nBattleship: Classic naval combat\nConnect Four: Drop and connect 4 in a row");
+                JOptionPane.showMessageDialog(UI.this, "Choose a game to play!\nBattleship: Classic naval combat\nConnect Four: Drop and connect 4 in a row \n Maximize window for proper resolution.");
             }
         });
 
-        // Arrange buttons vertically
+        // Arrange buttons vertically with center alignment
+        startButton.setAlignmentX(Component.CENTER_ALIGNMENT);
+        aboutButton.setAlignmentX(Component.CENTER_ALIGNMENT);
+        helpButton.setAlignmentX(Component.CENTER_ALIGNMENT);
+        
         buttonPanel.add(startButton);
-        buttonPanel.add(Box.createVerticalStrut(8));
-        buttonPanel.add(connectFourButton);
         buttonPanel.add(Box.createVerticalStrut(8));
         buttonPanel.add(aboutButton);
         buttonPanel.add(Box.createVerticalStrut(8));
@@ -106,15 +108,64 @@ public class UI extends JFrame {
 
         mainMenu.add(buttonPanel, BorderLayout.CENTER);
 
-        // Wrap mainMenu in a centering container so it stays smaller than the frame
+        // Add clickable Connect Four icon in bottom right corner of main menu panel
+        try {
+            BufferedImage c4Icon = ImageIO.read(new File("Frontend/resources/connect4_icon.png"));
+            // Shrink to 70% for better fit
+            int width = (int)(c4Icon.getWidth() * 0.7);
+            int height = (int)(c4Icon.getHeight() * 0.7);
+            Image scaledC4 = c4Icon.getScaledInstance(width, height, Image.SCALE_SMOOTH);
+            JLabel c4Label = new JLabel(new ImageIcon(scaledC4));
+            c4Label.setCursor(new Cursor(Cursor.HAND_CURSOR));
+            c4Label.setToolTipText("🎮 Secret Game - Click to play!");
+            c4Label.addMouseListener(new java.awt.event.MouseAdapter() {
+                @Override
+                public void mouseClicked(java.awt.event.MouseEvent e) {
+                    bgPanel.removeAll();
+                    startConnectFour();
+                }
+            });
+            
+            JPanel c4Panel = new JPanel(new FlowLayout(FlowLayout.RIGHT, 5, 5));
+            c4Panel.setOpaque(false);
+            c4Panel.add(c4Label);
+            mainMenu.add(c4Panel, BorderLayout.SOUTH);
+        } catch (Exception ex) {
+            System.err.println("Could not load Connect Four icon: " + ex.getMessage());
+        }
+
+        // Create a vertical container for menu and FHGR logo
+        JPanel menuLogoContainer = new JPanel();
+        menuLogoContainer.setOpaque(false);
+        menuLogoContainer.setLayout(new BoxLayout(menuLogoContainer, BoxLayout.Y_AXIS));
+        mainMenu.setAlignmentX(Component.CENTER_ALIGNMENT);
+        menuLogoContainer.add(mainMenu);
+        
+        // Add FHGR logo below main menu
+        try {
+            BufferedImage logoImg = ImageIO.read(new File("Frontend/resources/fhgr_logo.png"));
+            // Scale to 50% of original size (shrink by 50%)
+            int width = (int)(logoImg.getWidth() * 0.5);
+            int height = (int)(logoImg.getHeight() * 0.5);
+            Image scaledLogo = logoImg.getScaledInstance(width, height, Image.SCALE_SMOOTH);
+            JLabel logoLabel = new JLabel(new ImageIcon(scaledLogo));
+            logoLabel.setAlignmentX(Component.CENTER_ALIGNMENT);
+            logoLabel.setBorder(BorderFactory.createEmptyBorder(20, 0, 0, 0));
+            menuLogoContainer.add(logoLabel);
+        } catch (Exception ex) {
+            System.err.println("Could not load FHGR logo: " + ex.getMessage());
+        }
+
+        // Wrap mainMenu in a centering wrapper
         JPanel centerWrapper = new JPanel(new GridBagLayout());
         centerWrapper.setOpaque(false);
         GridBagConstraints gbc = new GridBagConstraints();
         gbc.gridx = 0; gbc.gridy = 0; gbc.anchor = GridBagConstraints.CENTER;
-        centerWrapper.add(mainMenu, gbc);
+        centerWrapper.add(menuLogoContainer, gbc);
 
         // add wrapper to UI object and refresh layout
-        this.add(centerWrapper, BorderLayout.CENTER);
+        bgPanel.add(centerWrapper, BorderLayout.CENTER);
+        
         this.revalidate();
         this.repaint();
     }
@@ -124,12 +175,33 @@ public class UI extends JFrame {
         // Recreate main menu to ensure it's properly displayed
         mainMenu.setVisible(true);
         
+        // Create a vertical container for menu and FHGR logo
+        JPanel menuLogoContainer = new JPanel();
+        menuLogoContainer.setOpaque(false);
+        menuLogoContainer.setLayout(new BoxLayout(menuLogoContainer, BoxLayout.Y_AXIS));
+        mainMenu.setAlignmentX(Component.CENTER_ALIGNMENT);
+        menuLogoContainer.add(mainMenu);
+        
+        // Add FHGR logo below main menu
+        try {
+            BufferedImage logoImg = ImageIO.read(new File("Frontend/resources/fhgr_logo.png"));
+            int width = (int)(logoImg.getWidth() * 0.5);
+            int height = (int)(logoImg.getHeight() * 0.5);
+            Image scaledLogo = logoImg.getScaledInstance(width, height, Image.SCALE_SMOOTH);
+            JLabel logoLabel = new JLabel(new ImageIcon(scaledLogo));
+            logoLabel.setAlignmentX(Component.CENTER_ALIGNMENT);
+            logoLabel.setBorder(BorderFactory.createEmptyBorder(20, 0, 0, 0));
+            menuLogoContainer.add(logoLabel);
+        } catch (Exception ex) {
+            System.err.println("Could not load FHGR logo: " + ex.getMessage());
+        }
+        
         // Wrap mainMenu in a centering container so it stays smaller than the frame
         JPanel centerWrapper = new JPanel(new GridBagLayout());
         centerWrapper.setOpaque(false);
         GridBagConstraints gbc = new GridBagConstraints();
         gbc.gridx = 0; gbc.gridy = 0; gbc.anchor = GridBagConstraints.CENTER;
-        centerWrapper.add(mainMenu, gbc);
+        centerWrapper.add(menuLogoContainer, gbc);
 
         bgPanel.add(centerWrapper, BorderLayout.CENTER);
         bgPanel.revalidate();
